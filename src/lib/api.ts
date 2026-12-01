@@ -1,0 +1,361 @@
+import type {
+  AnggaranResponse,
+  AuthResponse,
+  AuthUser,
+  BendaharaKasResponse,
+  BendaharaOverviewData,
+  CaborResponse,
+  DashboardData,
+  DokumenItem,
+  DokumenResponse,
+  KasResponse,
+  KegiatanResponse,
+  LaporanResponse,
+  PeriodResponse,
+  VerifikasiResponse,
+} from '../types'
+
+const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost/sikapo-api').replace(/\/+$/, '')
+
+const TOKEN_KEY = 'sikapo.token'
+const USER_KEY = 'sikapo.user'
+
+export class ApiError extends Error {
+  status: number
+  code: string
+
+  constructor(message: string, status = 0, code = 'unknown') {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export function getToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function saveUser(user: AuthUser): void {
+  try {
+    window.localStorage.setItem(USER_KEY, JSON.stringify(user))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function loadUser(): AuthUser | null {
+  try {
+    const raw = window.localStorage.getItem(USER_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<AuthUser>
+    if (!parsed || typeof parsed.nama !== 'string' || typeof parsed.peran !== 'string') {
+      return null
+    }
+    return parsed as AuthUser
+  } catch {
+    return null
+  }
+}
+
+export function clearSession(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY)
+    window.localStorage.removeItem(USER_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST'
+  body?: unknown
+  formData?: FormData
+  auth?: boolean
+}
+
+export function apiFileUrl(path: string | null | undefined): string | null {
+  if (!path) return null
+  if (/^https?:\/\//i.test(path)) return path
+  return `${API_BASE}${path.startsWith('/') ? '' : '/'}${path}`
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const token = getToken()
+  const withAuth = options.auth !== false
+
+  if (withAuth && token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+  if (options.formData === undefined && options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+    })
+  } catch {
+    throw new ApiError(
+      'Tidak dapat terhubung ke server SIKAPO. Pastikan Apache dan MySQL XAMPP berjalan.',
+      0,
+      'network_error',
+    )
+  }
+
+  const raw = await response.text()
+  let payload: unknown = null
+  if (raw) {
+    try {
+      payload = JSON.parse(raw)
+    } catch {
+      payload = null
+    }
+  }
+
+  const parsed = payload as
+    | { data?: unknown; error?: { code?: string; message?: string } }
+    | null
+
+  if (!response.ok) {
+    if (response.status === 401 && withAuth) {
+      clearSession()
+      window.dispatchEvent(new Event('sikapo:unauthorized'))
+    }
+    throw new ApiError(
+      parsed?.error?.message ?? `Permintaan gagal (${response.status}).`,
+      response.status,
+      parsed?.error?.code ?? 'request_failed',
+    )
+  }
+
+  return (parsed?.data ?? null) as T
+}
+
+function periodQuery(mulai?: string, selesai?: string): string {
+  const params = new URLSearchParams()
+  if (mulai) params.set('mulai', mulai)
+  if (selesai) params.set('selesai', selesai)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const api = {
+  login(email: string, password: string): Promise<AuthResponse> {
+    return request<AuthResponse>('/auth/login.php', {
+      method: 'POST',
+      auth: false,
+      body: { email, password },
+    })
+  },
+
+  register(payload: {
+    nama: string
+    email: string
+    password: string
+    password_confirmation: string
+  }): Promise<AuthResponse> {
+    return request<AuthResponse>('/auth/register.php', {
+      method: 'POST',
+      auth: false,
+      body: payload,
+    })
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/auth/logout.php', { method: 'POST' })
+  },
+
+  me(): Promise<AuthUser> {
+    return request<AuthUser>('/auth/me.php')
+  },
+
+  periode(): Promise<PeriodResponse> {
+    return request<PeriodResponse>('/periode.php')
+  },
+
+  dashboard(mulai?: string, selesai?: string): Promise<DashboardData> {
+    return request<DashboardData>(`/dashboard.php${periodQuery(mulai, selesai)}`)
+  },
+
+  anggaran(): Promise<AnggaranResponse> {
+    return request<AnggaranResponse>('/anggaran.php')
+  },
+
+  decideAnggaran(ids: number[], aksi: 'setujui' | 'tolak', catatan: string): Promise<{
+    updated: number
+    ids: number[]
+    status: string
+  }> {
+    return request('/anggaran.php', {
+      method: 'POST',
+      body: { ids, aksi, catatan },
+    })
+  },
+
+  kas(): Promise<KasResponse> {
+    return request<KasResponse>('/kas.php')
+  },
+
+  kegiatan(tahun = 2026): Promise<KegiatanResponse> {
+    return request<KegiatanResponse>(`/kegiatan.php?tahun=${encodeURIComponent(String(tahun))}`)
+  },
+
+  dokumen(periode?: string): Promise<DokumenResponse> {
+    const query = periode ? `?periode=${encodeURIComponent(periode)}` : ''
+    return request<DokumenResponse>(`/dokumen.php${query}`)
+  },
+
+  saveCatatan(idArsip: number, catatan: string): Promise<{
+    id_catatan: number
+    id_arsip: number
+    catatan: string
+    penulis: string
+    created_at: string
+  }> {
+    return request('/dokumen.php', {
+      method: 'POST',
+      body: { id_arsip: idArsip, catatan },
+    })
+  },
+
+  cabor(periode?: string): Promise<CaborResponse> {
+    const query = periode ? `?periode=${encodeURIComponent(periode)}` : ''
+    return request<CaborResponse>(`/cabor.php${query}`)
+  },
+
+  bendaharaOverview(): Promise<BendaharaOverviewData> {
+    return request<BendaharaOverviewData>('/bendahara.php')
+  },
+
+  verifikasi(): Promise<VerifikasiResponse> {
+    return request<VerifikasiResponse>('/verifikasi.php')
+  },
+
+  verifikasiRab(
+    id: number,
+    aksi: 'verifikasi' | 'tolak',
+    catatan: string,
+  ): Promise<{ id: number; status: string; status_ui: string; catatan: string }> {
+    return request('/verifikasi.php', {
+      method: 'POST',
+      body: { id, aksi, catatan },
+    })
+  },
+
+  bendaharaKas(mulai?: string, selesai?: string): Promise<BendaharaKasResponse> {
+    return request<BendaharaKasResponse>(`/kas.php${periodQuery(mulai, selesai)}`)
+  },
+
+  createKas(
+    payload: {
+      jenis: 'masuk' | 'keluar'
+      tanggal: string
+      keterangan: string
+      nominal: number
+      id_pengajuan?: number | null
+      catatan?: string
+    },
+    file?: File | null,
+  ): Promise<{ id: number; kode: string }> {
+    const form = new FormData()
+    form.append('action', 'create')
+    form.append('jenis', payload.jenis)
+    form.append('tanggal', payload.tanggal)
+    form.append('keterangan', payload.keterangan)
+    form.append('nominal', String(payload.nominal))
+    if (payload.id_pengajuan) form.append('id_pengajuan', String(payload.id_pengajuan))
+    if (payload.catatan) form.append('catatan', payload.catatan)
+    if (file) form.append('bukti', file)
+
+    return request('/kas.php', { method: 'POST', formData: form })
+  },
+
+  createSetoran(
+    payload: {
+      id_divisi: number
+      tanggal: string
+      keterangan: string
+      nominal: number
+      periode: string
+      catatan?: string
+    },
+    file?: File | null,
+  ): Promise<{ id: number; kode: string; setoran: boolean }> {
+    const form = new FormData()
+    form.append('action', 'setoran')
+    form.append('jenis', 'masuk')
+    form.append('id_divisi', String(payload.id_divisi))
+    form.append('periode', payload.periode)
+    form.append('tanggal', payload.tanggal)
+    form.append('keterangan', payload.keterangan)
+    form.append('nominal', String(payload.nominal))
+    if (payload.catatan) form.append('catatan', payload.catatan)
+    if (file) form.append('bukti', file)
+
+    return request('/kas.php', { method: 'POST', formData: form })
+  },
+
+  updateKasCatatan(id: number, catatan: string): Promise<{ id: number; catatan: string }> {
+    return request('/kas.php', {
+      method: 'POST',
+      body: { action: 'note', id, catatan },
+    })
+  },
+
+  dokumenKeuangan(): Promise<DokumenResponse> {
+    return request<DokumenResponse>('/dokumen.php?scope=keuangan')
+  },
+
+  uploadDokumen(payload: {
+    judul: string
+    kategori: 'LPJ' | 'Laporan Keuangan'
+    status: 'final' | 'draft'
+    file: File
+    periode?: string
+    halaman?: number
+  }): Promise<DokumenItem> {
+    const form = new FormData()
+    form.append('action', 'upload')
+    form.append('judul', payload.judul)
+    form.append('kategori', payload.kategori)
+    form.append('status', payload.status)
+    form.append('periode', payload.periode ?? '2026')
+    form.append('halaman', String(payload.halaman ?? 1))
+    form.append('berkas', payload.file)
+
+    return request('/dokumen.php', { method: 'POST', formData: form })
+  },
+
+  updateDokumenStatus(id: number, status: 'final' | 'draft'): Promise<{ id: number; status: string }> {
+    return request('/dokumen.php', {
+      method: 'POST',
+      body: { action: 'status', id, status },
+    })
+  },
+
+  laporanBendahara(
+    jenis: 'kas' | 'realisasi' | 'cabor',
+    mulai: string,
+    selesai: string,
+  ): Promise<LaporanResponse> {
+    const params = new URLSearchParams({ view: 'laporan', jenis, mulai, selesai })
+    return request<LaporanResponse>(`/bendahara.php?${params.toString()}`)
+  },
+}

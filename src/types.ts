@@ -1,0 +1,434 @@
+export type Peran =
+  | 'ketua'
+  | 'wakil_ketua'
+  | 'bendahara'
+  | 'sekretaris'
+  | 'koordinator_cabor'
+  | 'pengurus_divisi'
+
+export interface AuthUser {
+  id_pengguna: number
+  id_anggota: number
+  username: string
+  nama: string
+  email: string
+  peran: Peran | string
+  peran_label: string
+  id_divisi: number
+  nama_divisi: string
+  jenis_divisi: string
+}
+
+export interface AuthResponse {
+  token: string
+  expires_at: string
+  user: AuthUser
+}
+
+export interface PeriodOption {
+  id: string
+  label: string
+  mulai: string
+  selesai: string
+  keterangan: string
+}
+
+export interface PeriodResponse {
+  active: PeriodOption
+  options: PeriodOption[]
+  iuran_cabor_bulanan: number
+  cabor_periods: string[]
+  organisasi: string
+}
+
+export interface DashboardEvent {
+  id: number
+  kode: string
+  nama: string
+  tanggal_mulai: string
+  tanggal_selesai: string
+  status_key: string
+  status: string
+  arsip: number
+  target_arsip: number
+}
+
+export interface DocMeta {
+  status: 'final' | 'draft'
+  kode: string
+  judul: string
+}
+
+export interface EventStatus {
+  id: number
+  kode: string
+  nama: string
+  tanggal_mulai: string
+  tanggal_selesai: string
+  status_key: string
+  status: string
+  dokumen: {
+    proposal: DocMeta | null
+    notulen: DocMeta | null
+    lpj: DocMeta | null
+  }
+}
+
+export interface ChartPoint {
+  bulan: string
+  pemasukan: number
+  pengeluaran: number
+}
+
+export interface DashboardData {
+  kas: {
+    saldo: number
+    saldo_awal: number
+    pemasukan: number
+    pengeluaran: number
+  }
+  arus_kas: number
+  menunggu: { jumlah: number; nominal: number }
+  menunggu_bendahara: { jumlah: number; nominal: number }
+  disetujui: { nominal: number; kegiatan: number }
+  acara_berjalan: number
+  tabel_acara: DashboardEvent[]
+  status_acara: EventStatus[]
+  chart: ChartPoint[]
+  periode: { mulai: string; selesai: string; label: string }
+}
+
+export interface AnggaranItem {
+  id: number
+  kode: string
+  id_kegiatan: number
+  kegiatan: string
+  divisi: string
+  jenis_divisi: string
+  pos: string
+  nominal: number
+  tanggal: string
+  kegiatan_detail: {
+    tanggal_mulai: string
+    tanggal_selesai: string
+    lokasi: string
+  }
+  status_key: 'menunggu' | 'disetujui' | 'ditolak'
+  status_raw: string
+  siap_diputuskan: boolean
+  status: string
+  verifikasi: {
+    oleh: string | null
+    peran: string | null
+    tanggal: string | null
+    catatan: string | null
+  }
+  keputusan: {
+    tanggal: string | null
+    catatan: string | null
+  }
+}
+
+export interface AnggaranCounts {
+  semua: number
+  menunggu: number
+  disetujui: number
+  ditolak: number
+}
+
+export interface AnggaranResponse {
+  items: AnggaranItem[]
+  counts: AnggaranCounts
+  totals: AnggaranCounts
+  kegiatan: { id: number; nama: string; divisi: string }[]
+}
+
+export interface KasItem {
+  id: number
+  kode: string
+  tanggal: string
+  kategori: string
+  jenis: 'masuk' | 'keluar'
+  divisi: string
+  keterangan: string
+  catatan: string | null
+  nominal: number
+  pencatat: string | null
+  pos_anggaran: { kode: string; nama: string; id: number } | null
+  bukti: {
+    kode: string
+    judul: string
+    path: string
+    halaman: number
+    ukuran_bytes: number
+    tanggal: string
+    file_available: boolean
+  } | null
+}
+
+export interface KasResponse {
+  items: KasItem[]
+  totals: { masuk: number; keluar: number; net: number }
+  counts: { semua: number; masuk: number; keluar: number }
+}
+
+export interface KegiatanDoc {
+  id: number
+  kode: string
+  status: 'final' | 'draft'
+  judul: string
+  path: string
+  halaman: number
+  ukuran_bytes: number
+  tgl_unggah: string
+  pengunggah: string | null
+  pengunggah_peran: string | null
+}
+
+export type DokumenJenis = 'proposal' | 'notulen' | 'lpj'
+
+export interface KegiatanItem {
+  id: number
+  kode: string
+  nama: string
+  lokasi: string
+  penanggung_jawab: string
+  divisi: string
+  jenis_divisi: string
+  tanggal_mulai: string
+  tanggal_selesai: string
+  status_key: string
+  status: string
+  state: 'lengkap' | 'tindak_lanjut' | 'berjalan'
+  dokumen: {
+    proposal: KegiatanDoc | null
+    notulen: KegiatanDoc | null
+    lpj: KegiatanDoc | null
+  }
+  arsip: number
+  final: number
+  target_arsip: number
+}
+
+export interface KegiatanResponse {
+  tahun: number
+  items: KegiatanItem[]
+  counts: {
+    semua: number
+    lengkap: number
+    tindak_lanjut: number
+    berjalan: number
+  }
+  tahun_options: number[]
+}
+
+export interface DokumenItem {
+  id: number
+  kode: string
+  jenis: string
+  jenis_label: string
+  status: 'final' | 'draft'
+  judul: string
+  periode: string
+  path: string
+  tgl_unggah: string
+  halaman: number
+  ukuran_bytes: number
+  pengunggah: string | null
+  pengunggah_peran: string | null
+  kegiatan: string | null
+  kode_kegiatan: string | null
+  konteks: string
+  kode_transaksi: string | null
+  file_available: boolean
+}
+
+export interface DokumenResponse {
+  items: DokumenItem[]
+  counts: {
+    semua: number
+    final: number
+    draft: number
+    final_pct: number
+  }
+  jenis_counts: Record<string, number>
+  periode_options: string[]
+}
+
+export interface CaborRow {
+  id: number
+  nama: string
+  anggota: number
+  penyetor: number
+  iuran: number
+  target: number
+  terkumpul: number
+  tunggakan: number
+  persen: number
+  status: 'lunas' | 'sebagian' | 'belum'
+}
+
+export interface CaborPayment {
+  nama: string
+  divisi: string
+  periode: string
+  jumlah: number
+  tgl_bayar: string
+}
+
+export interface CaborResponse {
+  periode: string
+  periods: string[]
+  iuran: number
+  summary: {
+    target: number
+    terkumpul: number
+    tunggakan: number
+    anggota: number
+    penyetor: number
+    persen: number
+  }
+  cabor: CaborRow[]
+  recent: CaborPayment[]
+}
+
+export type BendaharaRabDbStatus =
+  | 'menunggu_verifikasi'
+  | 'terverifikasi'
+  | 'disetujui'
+  | 'dicairkan'
+  | 'ditolak'
+
+export type BendaharaRabUiStatus = 'perlu' | 'menunggu' | 'disetujui' | 'ditolak'
+
+export interface BendaharaRabApi {
+  id: number
+  kode: string
+  id_kegiatan: number
+  kegiatan: string
+  tanggal: string
+  divisi: string
+  jenis_divisi: string
+  pos: string
+  nominal: number
+  status: BendaharaRabDbStatus
+  status_ui: BendaharaRabUiStatus
+  sisa: 'Mencukupi' | 'Tidak mencukupi'
+  catatan: string | null
+  verifikator: string | null
+  tanggal_verifikasi: string | null
+  tanggal_keputusan: string | null
+}
+
+export interface BendaharaPosOption {
+  id: number
+  kode: string
+  nama: string
+  kegiatan: string
+  divisi: string
+}
+
+export interface BendaharaCaborRow {
+  id: number
+  nama: string
+  koordinator: string
+  target: number
+  terkumpul: number
+  kurang: number
+  status: 'lunas' | 'kurang'
+}
+
+export interface BendaharaCaborRecap {
+  periode: string
+  rows: BendaharaCaborRow[]
+  total_terkumpul: number
+  total_target: number
+  total_tunggakan: number
+  jumlah_kurang: number
+}
+
+export interface BendaharaOverviewData {
+  saldo: number
+  saldo_awal: number
+  pemasukan: number
+  pengeluaran: number
+  periode: {
+    mulai: string
+    selesai: string
+    bulan: string
+    label: string
+  }
+  perlu_verifikasi: number
+  queue: BendaharaRabApi[]
+  chart: {
+    bulan: string
+    label: string
+    pemasukan: number
+    pengeluaran: number
+  }[]
+  chart_totals: {
+    pemasukan: number
+    pengeluaran: number
+  }
+  cabor: BendaharaCaborRecap
+  tunggakan: {
+    jumlah: number
+    total: number
+  }
+  pos_options: BendaharaPosOption[]
+}
+
+export interface VerifikasiResponse {
+  items: BendaharaRabApi[]
+  counts: {
+    perlu: number
+    menunggu: number
+    disetujui: number
+    ditolak: number
+  }
+  saldo: number
+}
+
+export interface BendaharaKasResponse extends KasResponse {
+  saldo: number
+  saldo_awal: number
+  next_kode: string
+  pos_options: BendaharaPosOption[]
+  cabor: BendaharaCaborRecap
+}
+
+export interface LaporanKasRow {
+  kode: string
+  tanggal: string
+  keterangan: string
+  jenis: 'masuk' | 'keluar'
+  nominal: number
+}
+
+export interface LaporanRealisasiRow {
+  kegiatan: string
+  rencana: number
+  realisasi: number
+  sisa: number
+  persen: number
+}
+
+export type LaporanResponse =
+  | {
+      jenis: 'kas'
+      periode: { mulai: string; selesai: string; label: string; keterangan: string }
+      rows: LaporanKasRow[]
+      totals: { masuk: number; keluar: number }
+    }
+  | {
+      jenis: 'realisasi'
+      periode: { mulai: string; selesai: string; label: string; keterangan: string }
+      rows: LaporanRealisasiRow[]
+      totals: { rencana: number; realisasi: number }
+    }
+  | {
+      jenis: 'cabor'
+      periode: { mulai: string; selesai: string; label: string; keterangan: string }
+      rows: BendaharaCaborRow[]
+      totals: { terkumpul: number; target: number; tunggakan: number }
+    }

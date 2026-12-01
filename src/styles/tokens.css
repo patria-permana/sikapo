@@ -1,0 +1,89 @@
+:root {
+  /* Surfaces */
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f8fafd;
+  --surface-sunken: #f1f5f9;
+  --highlight: #fffcf5;
+
+  /* Sidebar / brand */
+  --sidebar: #243f7b;
+  --sidebar-nav: #2d4a88;
+  --sidebar-divider: #466197;
+  --sidebar-muted: #b3c5ec;
+  --sidebar-ink: #dce6ff;
+  --brand: #31539d;
+  --brand-dark: #243f7b;
+  --brand-ink: #182c4c;
+  --brand-soft: #edf2fc;
+  --brand-line: #cbd8ef;
+
+  /* Text */
+  --text: #18243d;
+  --text-strong: #121212;
+  --text-heading: #0f1f3d;
+  --muted: #64748b;
+  --muted-strong: #475569;
+  --muted-soft: #94a3b8;
+
+  /* Lines */
+  --border: #e3e8f0;
+  --border-strong: #c2cfe0;
+  --divider: #edf1f6;
+  --row-line: #eef2f7;
+
+  /* Status */
+  --green: #166534;
+  --green-dark: #15803d;
+  --green-strong: #16a34a;
+  --green-btn: #1f7a3d;
+  --green-bg: #dcfce7;
+  --amber: #92400e;
+  --amber-text: #b45309;
+  --amber-strong: #d99b2b;
+  --amber-bg: #fef3c7;
+  --red: #991b1b;
+  --red-strong: #b91c1c;
+  --red-bg: #fee2e2;
+  --red-border: #fecaca;
+  --blue: #1d4ed8;
+  --blue-bg: #eef4fb;
+  --blue-soft: #dbe7fb;
+  --purple: #6d28d9;
+  --purple-bg: #ede9fe;
+  --slate: #475569;
+  --slate-bg: #f1f5f9;
+  --tooltip: #1e293b;
+
+  /* Effects */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-panel: 0 12px 24px -18px rgba(15, 23, 42, 0.24);
+  --shadow-modal: 0 32px 80px rgba(2, 6, 23, 0.4);
+  --shadow-pop: 0 18px 40px -20px rgba(15, 23, 42, 0.4);
+
+  /* Radii */
+  --radius-card: 12px;
+  --radius-card-lg: 18px;
+  --radius-panel: 12px;
+  --radius-btn: 8px;
+  --radius-chip: 6px;
+  --radius-auth: 67px;
+
+  /* Layout */
+  --sidebar-width: clamp(272px, 16.98vw, 326px);
+  --content-max: 1498px;
+  --gutter: clamp(20px, 2.5vw, 48px);
+  --page-top: clamp(32px, 3.7vw, 71px);
+
+  /* Type */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-display: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: clamp(11px, 0.72vw, 13.8px);
+  --text-sm: clamp(12.5px, 0.86vw, 16.5px);
+  --text-base: clamp(14px, 0.86vw, 16.5px);
+  --text-md: clamp(15px, 1vw, 19.2px);
+  --text-lg: clamp(17px, 1.15vw, 22px);
+  --title-size: clamp(28px, 1.93vw, 37px);
+  --title-size-lg: clamp(30px, 2.03vw, 39px);
+}

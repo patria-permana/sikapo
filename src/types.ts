@@ -413,6 +413,303 @@ export interface LaporanRealisasiRow {
   persen: number
 }
 
+export interface SekretarisOverviewData {
+  stats: {
+    total_anggota: number
+    total_kegiatan: number
+    total_sesi: number
+    total_absensi: number
+    total_arsip: number
+    arsip_final: number
+  }
+  recent_activities: Array<{
+    type: 'anggota' | 'kegiatan' | 'absensi' | 'arsip'
+    title: string
+    detail: string
+    date: string
+  }>
+}
+
+export interface SekretarisKegiatanItem {
+  id: number
+  kode: string
+  nama: string
+  lokasi: string
+  penanggung_jawab: string
+  estimasi_dana: number
+  tanggal_mulai: string
+  tanggal_selesai: string
+  status_key: string
+  status: string
+  divisi: string
+  jenis_divisi: string
+  id_divisi: number
+  panitia: Array<{ id: number; id_anggota: number; nama: string; jabatan: string }>
+  dokumen_final: number
+  dokumen_target: number
+  lengkap: boolean
+}
+
+export interface SekretarisKegiatanResponse {
+  items: SekretarisKegiatanItem[]
+  divisi: Array<{ id: number; nama: string }>
+  counts: {
+    semua: number
+    selesai: number
+    berjalan: number
+    terjadwal: number
+  }
+}
+
+export interface SekretarisSesi {
+  id: number
+  tanggal: string
+  lokasi: string
+  divisi: string
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  total: number
+}
+
+export interface SekretarisRekapAnggota {
+  id_anggota: number
+  nama: string
+  divisi: string
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  total: number
+  persen: number
+}
+
+export interface SekretarisAbsensiResponse {
+  bulan: string
+  bulan_options: string[]
+  sesi: SekretarisSesi[]
+  rekap: SekretarisRekapAnggota[]
+  divisi: Array<{ id: number; nama: string }>
+}
+
+export interface SekretarisArsipItem {
+  id: number
+  kode: string
+  jenis: string
+  jenis_label: string
+  kategori: string | null
+  status: string
+  judul: string
+  periode: string
+  path: string
+  tgl_unggah: string
+  halaman: number
+  ukuran_bytes: number
+  kegiatan: string | null
+  kode_kegiatan: string | null
+  konteks: string
+  pengunggah: string | null
+  pengunggah_peran: string | null
+  file_available: boolean
+}
+
+export interface SekretarisArsipResponse {
+  items: SekretarisArsipItem[]
+  counts: { semua: number; final: number; draft: number; final_pct: number }
+  jenis_counts: Record<string, number>
+  periode_options: string[]
+  kategori: Array<{ id: number; nama: string; jenis: string }>
+}
+
+export interface AnggotaResponse {
+  items: Array<{
+    id: number
+    nim: string
+    nama: string
+    program_studi: string
+    jabatan: string
+    no_hp: string
+    tanggal_bergabung: string
+    status_aktif: boolean
+    divisi: string
+  }>
+  divisi: Array<{ id: number; nama: string; jenis: string }>
+}
+
+export interface AbsensiResponse {
+  items: Array<{
+    id: number
+    tanggal: string
+    id_anggota: number
+    status: string
+    keterangan: string
+    sesi_id: number
+    sesi_tgl: string
+    sesi_lokasi: string
+    divisi: string
+    anggota_nama: string
+  }>
+}
+
+/* ------------------------------------------------------------------ Cabor */
+
+export interface CaborDivisi {
+  id: number
+  nama: string
+}
+
+export interface CaborSession {
+  id: number
+  pertemuan: number | null
+  tanggal: string
+  lokasi: string
+  agenda: string
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  total: number
+  persen: number
+}
+
+export interface CaborSetoranBukti {
+  kode: string | null
+  judul: string
+  path: string
+  ukuran_bytes: number
+  tanggal: string | null
+  file_available: boolean
+}
+
+export interface CaborSetoran {
+  id: number
+  kode: string
+  periode: string
+  jumlah: number
+  tanggal: string
+  keterangan: string
+  status: string
+  bukti: CaborSetoranBukti | null
+}
+
+export interface CaborOverviewData {
+  divisi: CaborDivisi
+  bulan: string
+  stats: {
+    anggota_aktif: number
+    kehadiran_persen: number
+    total_sesi: number
+    total_setoran: number
+    setoran_periode: number
+    setoran_periode_label: string
+    status_setoran: string
+    iuran: number
+  }
+  latest_setoran: CaborSetoran | null
+  recent_sessions: CaborSession[]
+}
+
+export interface CaborRosterRow {
+  id_anggota: number
+  nim: string
+  nama: string
+  program_studi: string
+  status: string | null
+  keterangan: string
+}
+
+export interface CaborRekapRow {
+  id_anggota: number
+  nim: string
+  nama: string
+  program_studi: string
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  total: number
+  persen: number
+}
+
+export interface CaborAbsensiData {
+  divisi: CaborDivisi
+  bulan: string
+  bulan_options: string[]
+  sesi: CaborSession[]
+  active: CaborSession | null
+  roster: CaborRosterRow[]
+  rekap: CaborRekapRow[]
+  next_pertemuan: number
+}
+
+export interface CaborAnggotaItem {
+  id: number
+  nim: string
+  nama: string
+  program_studi: string
+  no_hp: string
+  jabatan: string
+  tanggal_bergabung: string
+  kehadiran_persen: number
+  iuran_lunas: boolean
+}
+
+export interface CaborAnggotaData {
+  divisi: CaborDivisi
+  bulan: string
+  iuran_periode: string
+  iuran_nominal: number
+  items: CaborAnggotaItem[]
+  summary: {
+    total: number
+    aktif: number
+    rata_kehadiran: number
+  }
+}
+
+export interface CaborIuranRow {
+  id_anggota: number
+  nim: string
+  nama: string
+  program_studi: string
+  dibayar: boolean
+  jumlah: number
+}
+
+export interface CaborKasData {
+  divisi: CaborDivisi
+  periode: string
+  periods: string[]
+  iuran: number
+  setoran: CaborSetoran[]
+  setoran_periode: CaborSetoran[]
+  iuran_checklist: CaborIuranRow[]
+  summary: {
+    total_setoran: number
+    setoran_periode: number
+    periode_label: string
+    target: number
+    terkumpul: number
+    tunggakan: number
+    penyetor: number
+    anggota: number
+    persen: number
+  }
+}
+
+export interface CaborCandidate {
+  id: number
+  nim: string
+  nama: string
+  program_studi: string
+  divisi: string
+}
+
+export interface CaborCandidatesData {
+  items: CaborCandidate[]
+}
+
 export type LaporanResponse =
   | {
       jenis: 'kas'

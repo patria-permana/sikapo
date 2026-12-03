@@ -10,6 +10,9 @@ import './styles/modals.css'
 import './styles/scale.css'
 import './styles/bendahara.css'
 import './styles/bendahara-modals.css'
+import './styles/cabor.css'
+import './styles/cabor-modals.css'
+import './styles/sekretaris.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

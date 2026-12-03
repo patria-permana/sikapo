@@ -1,5 +1,6 @@
 import type {
   AnggaranResponse,
+  AnggotaResponse,
   AuthResponse,
   AuthUser,
   BendaharaKasResponse,
@@ -12,6 +13,15 @@ import type {
   KegiatanResponse,
   LaporanResponse,
   PeriodResponse,
+  CaborAbsensiData,
+  CaborAnggotaData,
+  CaborCandidatesData,
+  CaborKasData,
+  CaborOverviewData,
+  SekretarisAbsensiResponse,
+  SekretarisArsipResponse,
+  SekretarisKegiatanResponse,
+  SekretarisOverviewData,
   VerifikasiResponse,
 } from '../types'
 
@@ -350,6 +360,90 @@ export const api = {
     })
   },
 
+  sekretarisOverview(): Promise<SekretarisOverviewData> {
+    return request<SekretarisOverviewData>('/sekretaris.php?resource=overview')
+  },
+
+  sekretarisAnggota(search?: string): Promise<AnggotaResponse> {
+    const query = search ? `&q=${encodeURIComponent(search)}` : ''
+    return request<AnggotaResponse>(`/sekretaris.php?resource=anggota${query}`)
+  },
+
+  sekretarisKegiatan(): Promise<SekretarisKegiatanResponse> {
+    return request<SekretarisKegiatanResponse>('/sekretaris.php?resource=kegiatan')
+  },
+
+  sekretarisAbsensi(bulan?: string): Promise<SekretarisAbsensiResponse> {
+    const query = bulan ? `&bulan=${encodeURIComponent(bulan)}` : ''
+    return request<SekretarisAbsensiResponse>(`/sekretaris.php?resource=absensi${query}`)
+  },
+
+  sekretarisArsip(params?: { jenis?: string; status?: string; periode?: string; q?: string }): Promise<SekretarisArsipResponse> {
+    const sp = new URLSearchParams()
+    sp.set('resource', 'arsip')
+    if (params?.jenis) sp.set('jenis', params.jenis)
+    if (params?.status) sp.set('status', params.status)
+    if (params?.periode) sp.set('periode', params.periode)
+    if (params?.q) sp.set('q', params.q)
+    return request<SekretarisArsipResponse>(`/sekretaris.php?${sp.toString()}`)
+  },
+
+  saveAnggota(payload: any): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: payload.id ? 'update_anggota' : 'create_anggota' },
+    })
+  },
+
+  createKegiatan(payload: any): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'create_kegiatan' },
+    })
+  },
+
+  updateKegiatan(payload: any): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'update_kegiatan' },
+    })
+  },
+
+  addPanitia(payload: { id_kegiatan: number; id_anggota: number; jabatan: string }): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'add_panitia' },
+    })
+  },
+
+  deletePanitia(idPanitia: number): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { id_panitia: idPanitia, action: 'delete_panitia' },
+    })
+  },
+
+  createSesi(payload: any): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'create_sesi' },
+    })
+  },
+
+  saveAbsensi(payload: any): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'save_absensi' },
+    })
+  },
+
+  updateArsipStatus(id: number, status: 'final' | 'draft'): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { action: 'update_arsip_status', id, status },
+    })
+  },
+
   laporanBendahara(
     jenis: 'kas' | 'realisasi' | 'cabor',
     mulai: string,
@@ -357,5 +451,98 @@ export const api = {
   ): Promise<LaporanResponse> {
     const params = new URLSearchParams({ view: 'laporan', jenis, mulai, selesai })
     return request<LaporanResponse>(`/bendahara.php?${params.toString()}`)
+  },
+
+  caborOverview(): Promise<CaborOverviewData> {
+    return request<CaborOverviewData>('/cabor_app.php?resource=overview')
+  },
+
+  caborAbsensi(bulan?: string, idSesi?: number): Promise<CaborAbsensiData> {
+    const params = new URLSearchParams({ resource: 'absensi' })
+    if (bulan) params.set('bulan', bulan)
+    if (idSesi) params.set('id_sesi', String(idSesi))
+    return request<CaborAbsensiData>(`/cabor_app.php?${params.toString()}`)
+  },
+
+  caborAnggota(params?: {
+    bulan?: string
+    q?: string
+    iuran?: 'semua' | 'lunas' | 'belum'
+  }): Promise<CaborAnggotaData> {
+    const sp = new URLSearchParams({ resource: 'anggota' })
+    if (params?.bulan) sp.set('bulan', params.bulan)
+    if (params?.q) sp.set('q', params.q)
+    if (params?.iuran && params.iuran !== 'semua') sp.set('iuran', params.iuran)
+    return request<CaborAnggotaData>(`/cabor_app.php?${sp.toString()}`)
+  },
+
+  caborAnggotaCandidates(q?: string): Promise<CaborCandidatesData> {
+    const sp = new URLSearchParams({ resource: 'anggota_candidates' })
+    if (q) sp.set('q', q)
+    return request<CaborCandidatesData>(`/cabor_app.php?${sp.toString()}`)
+  },
+
+  caborKas(periode?: string): Promise<CaborKasData> {
+    const sp = new URLSearchParams({ resource: 'kas' })
+    if (periode) sp.set('periode', periode)
+    return request<CaborKasData>(`/cabor_app.php?${sp.toString()}`)
+  },
+
+  caborCreateSesi(payload: {
+    tgl_latihan: string
+    lokasi: string
+    agenda?: string
+    pertemuan?: number
+  }): Promise<{ id_sesi: number; pertemuan: number }> {
+    return request('/cabor_app.php', {
+      method: 'POST',
+      body: { ...payload, action: 'create_sesi' },
+    })
+  },
+
+  caborSaveAbsensi(
+    idSesi: number,
+    rows: Array<{ id_anggota: number; status: string; keterangan?: string }>,
+  ): Promise<{ id_sesi: number; jumlah: number }> {
+    return request('/cabor_app.php', {
+      method: 'POST',
+      body: { action: 'save_absensi', id_sesi: idSesi, rows },
+    })
+  },
+
+  caborAddAnggota(payload: {
+    id_anggota: number
+    tanggal_bergabung: string
+    catatan?: string
+  }): Promise<{ id_anggota: number; nama: string }> {
+    return request('/cabor_app.php', {
+      method: 'POST',
+      body: { ...payload, action: 'add_anggota' },
+    })
+  },
+
+  caborCreateAnggota(payload: {
+    nama: string
+    nim: string
+    program_studi?: string
+    no_hp?: string
+    jabatan?: string
+    tanggal_bergabung?: string
+  }): Promise<{ id: number; nama: string }> {
+    return request('/cabor_app.php', {
+      method: 'POST',
+      body: { ...payload, action: 'create_anggota' },
+    })
+  },
+
+  caborSaveIuran(payload: {
+    id_anggota: number
+    periode: string
+    dibayar: boolean
+  }): Promise<{ id_anggota: number; periode: string; dibayar: boolean }> {
+    return request('/cabor_app.php', {
+      method: 'POST',
+      body: { ...payload, action: 'save_iuran' },
+    })
   },
 }

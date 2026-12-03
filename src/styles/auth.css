@@ -57,9 +57,19 @@
   background: linear-gradient(160deg, #f7f7f7 0%, #eeeeee 100%);
 }
 
+.auth-card--register {
+  height: min(860px, calc(100vh - 140px));
+  min-height: 0;
+}
+
 .auth-card--register .auth-panel--form {
   align-items: flex-start;
-  padding-top: clamp(80px, 7.7vw, 148px);
+  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: clamp(32px, 3.4vw, 64px);
+  padding-bottom: clamp(28px, 2.6vw, 48px);
 }
 
 .auth-aside__title {
@@ -331,6 +341,11 @@
     grid-template-columns: 42% 58%;
   }
 
+  .auth-card--register {
+    height: min(820px, calc(100vh - 64px));
+    min-height: 0;
+  }
+
   .auth-form-wrap,
   .auth-form-wrap--wide {
     width: 100%;
@@ -360,6 +375,10 @@
     min-height: 0;
     grid-template-columns: 1fr;
     border-radius: 28px;
+  }
+
+  .auth-card--register {
+    height: auto;
   }
 
   .auth-panel {

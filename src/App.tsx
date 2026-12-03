@@ -15,7 +15,15 @@ import { BendaharaOverviewPage } from './pages/bendahara/BendaharaOverviewPage'
 import { BendaharaVerifikasiPage } from './pages/bendahara/BendaharaVerifikasiPage'
 import { BendaharaKasPage } from './pages/bendahara/BendaharaKasPage'
 import { BendaharaArsipPage } from './pages/bendahara/BendaharaArsipPage'
-import { WorkspacePlaceholder } from './pages/WorkspacePlaceholder'
+import { SekretarisOverviewPage } from './pages/sekretaris/Dashboard'
+import { SekretarisAnggotaPage } from './pages/sekretaris/SekretarisAnggotaPage'
+import { SekretarisKegiatanPage } from './pages/sekretaris/SekretarisKegiatanPage'
+import { SekretarisAbsensiPage } from './pages/sekretaris/SekretarisAbsensiPage'
+import { SekretarisArsipPage } from './pages/sekretaris/SekretarisArsipPage'
+import { CaborDashboardPage } from './pages/cabor/CaborDashboardPage'
+import { CaborAbsensiPage } from './pages/cabor/CaborAbsensiPage'
+import { CaborKasPage } from './pages/cabor/CaborKasPage'
+import { CaborAnggotaPage } from './pages/cabor/CaborAnggotaPage'
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -76,29 +84,18 @@ export default function App() {
                 </Route>
 
                 <Route element={<RequireRole allow={['sekretaris']} />}>
-                  <Route
-                    path="/sekretaris"
-                    element={
-                      <WorkspacePlaceholder
-                        eyebrow="Sekretaris Umum"
-                        title="Overview"
-                        description="Ringkasan administrasi, anggota, acara, dan arsip organisasi."
-                      />
-                    }
-                  />
+                  <Route path="/sekretaris" element={<SekretarisOverviewPage />} />
+                  <Route path="/sekretaris/anggota" element={<SekretarisAnggotaPage />} />
+                  <Route path="/sekretaris/kegiatan" element={<SekretarisKegiatanPage />} />
+                  <Route path="/sekretaris/absensi" element={<SekretarisAbsensiPage />} />
+                  <Route path="/sekretaris/arsip" element={<SekretarisArsipPage />} />
                 </Route>
 
                 <Route element={<RequireRole allow={['cabor']} />}>
-                  <Route
-                    path="/cabor"
-                    element={
-                      <WorkspacePlaceholder
-                        eyebrow="Cabor"
-                        title="Dashboard Cabor"
-                        description="Pantau absensi, kas, dan anggota cabang olahraga."
-                      />
-                    }
-                  />
+                  <Route path="/cabor" element={<CaborDashboardPage />} />
+                  <Route path="/cabor/absensi" element={<CaborAbsensiPage />} />
+                  <Route path="/cabor/kas" element={<CaborKasPage />} />
+                  <Route path="/cabor/anggota" element={<CaborAnggotaPage />} />
                 </Route>
               </Route>
             </Route>

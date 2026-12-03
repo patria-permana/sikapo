@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { BendaharaSidebar } from './bendahara/BendaharaSidebar'
+import { SekretarisSidebar } from './sekretaris/SekretarisSidebar'
+import { CaborSidebar } from './cabor/CaborSidebar'
 import { Icon } from './Icon'
 import { useAuth } from '../context/AuthContext'
 import { workspaceForRole } from '../lib/roles'
@@ -13,7 +15,9 @@ export function AppShell() {
   const { user } = useAuth()
   const workspace = workspaceForRole(user?.peran)
   const isBendahara = workspace === 'bendahara'
-
+  const isSekretaris = workspace === 'sekretaris'
+  const isCabor = workspace === 'cabor'
+  
   useEffect(() => {
     setDrawerOpen(false)
   }, [location.pathname])
@@ -28,13 +32,17 @@ export function AppShell() {
   }, [drawerOpen])
 
   return (
-    <div className={`app-shell${isBendahara ? ' app-shell--bendahara' : ''}`}>
+    <div className={`app-shell${isBendahara ? ' app-shell--bendahara' : ''}${isSekretaris ? ' app-shell--sekretaris' : ''}${isCabor ? ' app-shell--cabor' : ''}`}>
       {isBendahara ? (
         <BendaharaSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      ) : isSekretaris ? (
+        <SekretarisSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      ) : isCabor ? (
+        <CaborSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       ) : (
         <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       )}
-
+      
       <div className="app-main">
         <header className="mobile-bar">
           <button
@@ -53,7 +61,7 @@ export function AppShell() {
             {initials(user?.nama ?? 'Pengurus')}
           </span>
         </header>
-
+        
         <main className="app-content">
           <div className="page">
             <Outlet />

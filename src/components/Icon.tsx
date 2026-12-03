@@ -19,6 +19,7 @@ export type IconName =
   | 'logout'
   | 'eye'
   | 'edit'
+  | 'trash'
   | 'file-text'
   | 'calendar'
   | 'folder'
@@ -135,6 +136,14 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3.5 6.5h17" />
+      <path d="M8.5 6.5V4.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v2" />
+      <path d="M6 6.5 7 20a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-13.5" />
+      <path d="M10 10.5v6.5M14 10.5v6.5" />
     </>
   ),
   'file-text': (

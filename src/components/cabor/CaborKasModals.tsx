@@ -41,12 +41,14 @@ export function CatatSetoranModal({
   onClose,
   onSave,
   busy,
+  serverError,
 }: {
   suggestedAmount: number
   defaultPeriode: string
   onClose: () => void
   onSave: (draft: SetoranDraft) => void
   busy: boolean
+  serverError?: string
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -75,6 +77,8 @@ export function CatatSetoranModal({
     onSave(draft)
   }
 
+  const message = error || serverError || ''
+
   return (
     <Modal
       title="Catat Setoran Kas Cabor"
@@ -93,10 +97,10 @@ export function CatatSetoranModal({
         </>
       }
     >
-      {error ? (
+      {message ? (
         <div className="cb-alert cb-alert--error" role="alert">
           <Icon name="alert-circle" size={16} />
-          <span>{error}</span>
+          <span>{message}</span>
         </div>
       ) : null}
 

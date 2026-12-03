@@ -69,7 +69,14 @@ export function CaborKasPage() {
         title={`Kas Cabor ${divisi.nama}`}
         subtitle="Kelola setoran kas rutin dan iuran anggota cabor."
         actions={
-          <button type="button" className="btn btn--primary" onClick={() => setModal('catat')}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => {
+              setFormError('')
+              setModal('catat')
+            }}
+          >
             + Catat Setoran
           </button>
         }
@@ -249,9 +256,13 @@ export function CaborKasPage() {
         <CatatSetoranModal
           suggestedAmount={summary.target || iuran}
           defaultPeriode={summary.periode_label}
-          onClose={() => setModal(null)}
+          onClose={() => {
+            setFormError('')
+            setModal(null)
+          }}
           onSave={saveSetoran}
           busy={busy}
+          serverError={formError}
         />
       ) : null}
 

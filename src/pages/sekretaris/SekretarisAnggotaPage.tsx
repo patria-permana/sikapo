@@ -11,6 +11,7 @@ import { tanggal } from '../../lib/format'
 export function SekretarisAnggotaPage() {
   const { toast } = useToast()
   const query = useApi(() => api.sekretarisAnggota(), [])
+  const divisi = query.data?.divisi ?? []
   const [modalOpen, setModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -69,6 +70,7 @@ export function SekretarisAnggotaPage() {
 
       {modalOpen && (
         <TambahAnggotaModal 
+          divisi={divisi}
           onClose={() => setModalOpen(false)} 
           onSave={handleSave} 
           busy={busy}

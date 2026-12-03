@@ -593,6 +593,11 @@ export interface CaborSetoran {
   bukti: CaborSetoranBukti | null
 }
 
+export interface CaborTrendPoint {
+  periode: string
+  persen: number
+}
+
 export interface CaborOverviewData {
   divisi: CaborDivisi
   bulan: string
@@ -607,6 +612,9 @@ export interface CaborOverviewData {
     iuran: number
   }
   latest_setoran: CaborSetoran | null
+  setoran_history: CaborSetoran[]
+  setoran_periods: string[]
+  kehadiran_trend: CaborTrendPoint[]
   recent_sessions: CaborSession[]
 }
 

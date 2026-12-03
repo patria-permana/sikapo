@@ -19,10 +19,12 @@ export function TambahAnggotaModal({
   onClose,
   onSave,
   busy,
+  serverError,
 }: {
   onClose: () => void
   onSave: (draft: AnggotaDraft) => void
   busy: boolean
+  serverError?: string
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [draft, setDraft] = useState<AnggotaDraft>({
@@ -47,6 +49,8 @@ export function TambahAnggotaModal({
     onSave(draft)
   }
 
+  const message = error || serverError || ''
+
   return (
     <Modal
       title="Tambah Anggota Cabor"
@@ -65,10 +69,10 @@ export function TambahAnggotaModal({
         </>
       }
     >
-      {error ? (
+      {message ? (
         <div className="cb-alert cb-alert--error" role="alert">
           <Icon name="alert-circle" size={16} />
-          <span>{error}</span>
+          <span>{message}</span>
         </div>
       ) : null}
 

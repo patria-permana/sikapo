@@ -72,7 +72,14 @@ export function CaborAnggotaPage() {
         title={`Anggota Cabor ${divisi.nama}`}
         subtitle="Kelola keanggotaan aktif dan pantau performa kehadiran individu."
         actions={
-          <button type="button" className="btn btn--primary" onClick={() => setModal('tambah')}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => {
+              setFormError('')
+              setModal('tambah')
+            }}
+          >
             + Tambah Anggota
           </button>
         }
@@ -216,9 +223,13 @@ export function CaborAnggotaPage() {
 
       {modal === 'tambah' ? (
         <TambahAnggotaModal
-          onClose={() => setModal(null)}
+          onClose={() => {
+            setFormError('')
+            setModal(null)
+          }}
           onSave={handleAddAnggota}
           busy={busy}
+          serverError={formError}
         />
       ) : null}
 

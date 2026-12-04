@@ -413,15 +413,48 @@ export interface LaporanRealisasiRow {
   persen: number
 }
 
+export interface SekretarisAttendanceRow {
+  id: number
+  nama: string
+  anggota: number
+  hadir: number
+  total: number
+  persen: number
+}
+
+export interface SekretarisAgendaItem {
+  id: number
+  kode: string
+  nama: string
+  tanggal_mulai: string
+  tanggal_selesai: string
+  lokasi: string
+  status_key: string
+  status: string
+  panitia: number
+}
+
 export interface SekretarisOverviewData {
   stats: {
     total_anggota: number
+    total_anggota_all: number
+    anggota_nonaktif: number
     total_kegiatan: number
+    kegiatan_selesai: number
     total_sesi: number
     total_absensi: number
     total_arsip: number
     arsip_final: number
+    arsip_draft: number
+    total_kategori: number
+    avg_absensi: number
+    draft_lpj_selesai: number
+    bulan: string
+    bulan_label: string
   }
+  drafts: SekretarisArsipItem[]
+  attendance_by_cabor: SekretarisAttendanceRow[]
+  agenda: SekretarisAgendaItem[]
   recent_activities: Array<{
     type: 'anggota' | 'kegiatan' | 'absensi' | 'arsip'
     title: string
@@ -485,16 +518,33 @@ export interface SekretarisRekapAnggota {
   persen: number
 }
 
+export interface SekretarisCaborRekap {
+  id: number
+  nama: string
+  koordinator: string
+  anggota: number
+  pertemuan: number
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  total: number
+  persen: number
+}
+
 export interface SekretarisAbsensiResponse {
   bulan: string
   bulan_options: string[]
   sesi: SekretarisSesi[]
   rekap: SekretarisRekapAnggota[]
+  cabor: SekretarisCaborRekap[]
   divisi: Array<{ id: number; nama: string }>
 }
 
 export interface SekretarisArsipItem {
   id: number
+  id_kegiatan: number | null
+  id_kategori: number | null
   kode: string
   jenis: string
   jenis_label: string
@@ -507,6 +557,7 @@ export interface SekretarisArsipItem {
   halaman: number
   ukuran_bytes: number
   kegiatan: string | null
+  kegiatan_status?: string | null
   kode_kegiatan: string | null
   konteks: string
   pengunggah: string | null
@@ -514,27 +565,97 @@ export interface SekretarisArsipItem {
   file_available: boolean
 }
 
+export interface SekretarisKategori {
+  id: number
+  nama: string
+  jenis: string
+  urutan: number
+  sistem: boolean
+  jumlah: number
+}
+
+export interface SekretarisArsipEvent {
+  id: number
+  kode: string
+  nama: string
+  tanggal_mulai: string
+  status: string
+  jumlah: number
+}
+
 export interface SekretarisArsipResponse {
   items: SekretarisArsipItem[]
   counts: { semua: number; final: number; draft: number; final_pct: number }
   jenis_counts: Record<string, number>
   periode_options: string[]
-  kategori: Array<{ id: number; nama: string; jenis: string }>
+  kategori: SekretarisKategori[]
+  events: SekretarisArsipEvent[]
+}
+
+export interface SekretarisAnggotaAccount {
+  id_pengguna: number
+  username: string
+  peran: string
+  peran_label: string
+  status_aktif: boolean
+}
+
+export interface SekretarisAnggotaItem {
+  id: number
+  nim: string
+  nama: string
+  program_studi: string
+  jabatan: string
+  no_hp: string
+  tanggal_bergabung: string
+  status_aktif: boolean
+  id_divisi: number
+  divisi: string
+  jenis_divisi: string
+  account: SekretarisAnggotaAccount | null
+}
+
+export interface SekretarisDivisiItem {
+  id: number
+  nama: string
+  jenis: string
+  jumlah: number
+  aktif: number
+  koordinator: string
+}
+
+export interface SekretarisAkunItem {
+  id_pengguna: number
+  id_anggota: number
+  username: string
+  email: string
+  peran: string
+  peran_label: string
+  status_aktif: boolean
+  nama: string
+  jabatan: string
+  divisi: string
+}
+
+export interface SekretarisPeranOption {
+  value: string
+  label: string
 }
 
 export interface AnggotaResponse {
-  items: Array<{
-    id: number
-    nim: string
-    nama: string
-    program_studi: string
-    jabatan: string
-    no_hp: string
-    tanggal_bergabung: string
-    status_aktif: boolean
-    divisi: string
-  }>
-  divisi: Array<{ id: number; nama: string; jenis: string }>
+  items: SekretarisAnggotaItem[]
+  divisi: SekretarisDivisiItem[]
+  accounts: SekretarisAkunItem[]
+  jabatan: string[]
+  counts: {
+    semua: number
+    aktif: number
+    nonaktif: number
+    akun: number
+    divisi: number
+    jabatan: number
+  }
+  peran_options: SekretarisPeranOption[]
 }
 
 export interface AbsensiResponse {

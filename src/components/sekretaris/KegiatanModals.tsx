@@ -1,239 +1,245 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Modal } from '../Modal'
 import { Button } from '../Button'
 import { useApi } from '../../hooks/useApi'
 import { api } from '../../lib/api'
+import { useToast } from '../../context/ToastContext'
+import { initials, rupiah, tanggalPanjang } from '../../lib/format'
 import type { SekretarisKegiatanItem } from '../../types'
 
-export interface AcaraDraft {
-  nama_kegiatan: string
-  lokasi: string
-  estimasi_dana: string
-  tanggal_mulai: string
-  status: string
+function today(): string {
+  const now = new Date()
+  const offset = now.getTimezoneOffset()
+  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10)
 }
 
-interface TambahAcaraModalProps {
-  mode: 'create' | 'edit'
-  initial?: SekretarisKegiatanItem | null
-  onClose: () => void
-  onSave: (draft: AcaraDraft) => Promise<void>
-  busy: boolean
-  error: string
-}
+const STATUS_OPTIONS = [
+  { value: 'terjadwal', label: 'Terjadwal' },
+  { value: 'berjalan', label: 'Berjalan' },
+  { value: 'selesai', label: 'Selesai' },
+]
 
-export function TambahAcaraModal({
+export function AcaraFormModal({
   mode,
-  initial,
+  event,
   onClose,
-  onSave,
-  busy,
-  error,
-}: TambahAcaraModalProps) {
-  const [draft, setDraft] = useState<AcaraDraft>({
-    nama_kegiatan: initial?.nama ?? '',
-    lokasi: initial?.lokasi ?? '',
-    estimasi_dana: initial && initial.estimasi_dana > 0 ? String(initial.estimasi_dana) : '',
-    tanggal_mulai: initial?.tanggal_mulai ?? '',
-    status: initial?.status_key ?? 'terjadwal',
+  onSaved,
+}: {
+  mode: 'create' | 'edit'
+  event?: SekretarisKegiatanItem | null
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const { toast } = useToast()
+  const [form, setForm] = useState({
+    nama_kegiatan: event?.nama ?? '',
+    lokasi: event?.lokasi ?? '',
+    penanggung_jawab: event?.penanggung_jawab ?? '',
+    estimasi_dana: event && event.estimasi_dana > 0 ? String(event.estimasi_dana) : '',
+    tanggal_mulai: event?.tanggal_mulai ?? today(),
+    tanggal_selesai: event?.tanggal_selesai ?? '',
+    status: event?.status_key ?? 'terjadwal',
   })
-  const [localError, setLocalError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  const update = (patch: Partial<AcaraDraft>) => setDraft((current) => ({ ...current, ...patch }))
+  const update = (patch: Partial<typeof form>) =>
+    setForm((current) => ({ ...current, ...patch }))
 
-  const fillSample = () => {
-    setLocalError('')
-    update({
-      nama_kegiatan: 'Kejuaraan Badminton Internal',
-      lokasi: 'GOR Singalodra',
-      estimasi_dana: '3200000',
-      tanggal_mulai: '2026-12-12',
-    })
+  const submit = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
+    setError('')
+    if (form.nama_kegiatan.trim().length < 3) {
+      return setError('Nama acara minimal 3 karakter.')
+    }
+    if (!form.tanggal_mulai) return setError('Tanggal pelaksanaan wajib diisi.')
+
+    setBusy(true)
+    try {
+      const payload = {
+        nama_kegiatan: form.nama_kegiatan.trim(),
+        lokasi: form.lokasi.trim(),
+        penanggung_jawab: form.penanggung_jawab.trim(),
+        estimasi_dana: Number(form.estimasi_dana.replace(/[^0-9]/g, '') || 0),
+        tanggal_mulai: form.tanggal_mulai,
+        tanggal_selesai: form.tanggal_selesai || form.tanggal_mulai,
+        status: form.status,
+      }
+      if (mode === 'edit' && event) {
+        await api.updateKegiatan({ ...payload, id: event.id })
+        toast('Acara berhasil diperbarui.', 'success')
+      } else {
+        await api.createKegiatan(payload)
+        toast('Acara baru berhasil dibuat.', 'success')
+      }
+      onSaved()
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan acara.')
+    } finally {
+      setBusy(false)
+    }
   }
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const nama = draft.nama_kegiatan.trim()
-    const dana = Number(draft.estimasi_dana || 0)
-
-    if (nama.length < 3) {
-      setLocalError('Nama acara minimal 3 karakter.')
-      return
-    }
-    if (!draft.tanggal_mulai) {
-      setLocalError('Tanggal pelaksanaan wajib diisi.')
-      return
-    }
-    if (!Number.isFinite(dana) || dana < 0) {
-      setLocalError('Estimasi dana harus berupa angka yang valid.')
-      return
-    }
-
-    setLocalError('')
-    await onSave({
-      ...draft,
-      nama_kegiatan: nama,
-      lokasi: draft.lokasi.trim(),
-      estimasi_dana: String(dana),
-    })
-  }
-
-  const message = localError || error
 
   return (
     <Modal
-      title={mode === 'create' ? 'Tambah Acara Baru' : 'Edit Acara'}
+      title={mode === 'edit' ? 'Edit Acara' : 'Form Acara'}
       subtitle={
-        mode === 'create'
-          ? 'Lengkapi detail acara. Estimasi dana bersifat rencana, bukan transaksi.'
-          : 'Perbarui detail acara yang sudah ada.'
+        mode === 'edit'
+          ? 'Perbarui informasi acara. Data kepanitiaan tidak berubah.'
+          : 'Catat agenda baru agar dapat dikelola administrasinya.'
       }
       onClose={onClose}
-      className="sk-modal"
+      className="bh-modal sk-modal sk-modal--event"
       hideClose
       footer={
         <>
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-            style={{ flex: '0 0 34%' }}
-          >
-            Batal
+          <Button variant="outline" onClick={onClose} disabled={busy} style={{ flex: '0 0 34%' }}>
+            Batalkan
           </Button>
-          <Button variant="primary" type="submit" form="sk-acara-form" loading={busy}>
-            {mode === 'create' ? 'Simpan Acara' : 'Simpan Perubahan'}
+          <Button variant="primary" type="submit" form="sk-event-form" loading={busy}>
+            {mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Acara'}
           </Button>
         </>
       }
     >
-      <form id="sk-acara-form" className="sk-form" onSubmit={handleSubmit}>
-        <label className="sk-field">
-          <span className="sk-field__label">Nama Acara</span>
+      <form id="sk-event-form" onSubmit={submit}>
+        <label className="bh-field">
+          <span className="bh-label">Nama Acara *</span>
           <input
-            type="text"
-            value={draft.nama_kegiatan}
+            className="bh-input"
+            value={form.nama_kegiatan}
             onChange={(event) => update({ nama_kegiatan: event.target.value })}
-            placeholder="Contoh: Kejuaraan Badminton Internal"
+            placeholder="Contoh: Turnamen Internal Futsal"
             autoFocus
           />
         </label>
 
-        <label className="sk-field">
-          <span className="sk-field__label">Tanggal Pelaksanaan</span>
-          <input
-            type="date"
-            value={draft.tanggal_mulai}
-            onChange={(event) => update({ tanggal_mulai: event.target.value })}
-          />
-        </label>
-
-        <label className="sk-field">
-          <span className="sk-field__label">Lokasi</span>
-          <input
-            type="text"
-            value={draft.lokasi}
-            onChange={(event) => update({ lokasi: event.target.value })}
-            placeholder="Contoh: GOR Singalodra"
-          />
-        </label>
-
-        <label className="sk-field">
-          <span className="sk-field__label">Estimasi Dana (rencana acara)</span>
-          <input
-            type="number"
-            min={0}
-            step={1000}
-            value={draft.estimasi_dana}
-            onChange={(event) => update({ estimasi_dana: event.target.value })}
-            placeholder="0"
-          />
-        </label>
-
-        {mode === 'create' ? (
-          <div className="sk-field">
-            <span className="sk-field__label">Status Acara</span>
-            <div className="sk-status-row">
-              <span className="sk-chip">Terjadwal</span>
-              <span className="sk-muted">Status awal acara baru</span>
-            </div>
-          </div>
-        ) : (
-          <label className="sk-field">
-            <span className="sk-field__label">Status Acara</span>
-            <select
-              value={draft.status}
-              onChange={(event) => update({ status: event.target.value })}
-            >
-              <option value="terjadwal">Terjadwal</option>
-              <option value="berjalan">Berjalan</option>
-              <option value="selesai">Selesai</option>
-            </select>
+        <div className="sk-form-grid">
+          <label className="bh-field">
+            <span className="bh-label">Tanggal Pelaksanaan *</span>
+            <input
+              type="date"
+              className="bh-input"
+              value={form.tanggal_mulai}
+              onChange={(event) => update({ tanggal_mulai: event.target.value })}
+            />
           </label>
-        )}
+          <label className="bh-field">
+            <span className="bh-label">Tanggal Selesai</span>
+            <input
+              type="date"
+              className="bh-input"
+              value={form.tanggal_selesai}
+              onChange={(event) => update({ tanggal_selesai: event.target.value })}
+            />
+          </label>
+        </div>
 
-        {mode === 'create' ? (
-          <Button variant="outline" type="button" block onClick={fillSample}>
-            Gunakan Contoh Acara
-          </Button>
+        <label className="bh-field">
+          <span className="bh-label">Lokasi</span>
+          <input
+            className="bh-input"
+            value={form.lokasi}
+            onChange={(event) => update({ lokasi: event.target.value })}
+            placeholder="GOR Kampus / Ruang Rapat"
+          />
+        </label>
+
+        <div className="sk-form-grid">
+          <label className="bh-field">
+            <span className="bh-label">Penanggung Jawab</span>
+            <input
+              className="bh-input"
+              value={form.penanggung_jawab}
+              onChange={(event) => update({ penanggung_jawab: event.target.value })}
+              placeholder="Nama koordinator acara"
+            />
+          </label>
+          <label className="bh-field">
+            <span className="bh-label">Estimasi Dana</span>
+            <span className="bh-money-input">
+              <span>Rp</span>
+              <input
+                inputMode="numeric"
+                value={form.estimasi_dana}
+                onChange={(event) => update({ estimasi_dana: event.target.value })}
+                placeholder="0"
+              />
+            </span>
+          </label>
+        </div>
+
+        <div className="bh-field">
+          <span className="bh-label">Status Acara</span>
+          <div className="sk-status-options">
+            {STATUS_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={form.status === option.value ? 'is-active' : ''}
+                onClick={() => update({ status: option.value })}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {event ? (
+          <p className="bh-modal-note">
+            Estimasi dana merupakan rencana acara, bukan transaksi keuangan. Perubahan anggaran
+            tetap diverifikasi oleh Bendahara.
+          </p>
         ) : null}
+        {error ? <p className="sk-form-error">{error}</p> : null}
       </form>
-
-      {message ? <p className="sk-form-error">{message}</p> : null}
     </Modal>
   )
 }
 
-interface KelolaPanitiaModalProps {
+export function KelolaPanitiaModal({
+  event,
+  onClose,
+  onChanged,
+  onShowInfo,
+}: {
   event: SekretarisKegiatanItem
   onClose: () => void
-  onChanged: () => void | Promise<void>
-}
-
-export function KelolaPanitiaModal({ event, onClose, onChanged }: KelolaPanitiaModalProps) {
-  const anggotaQuery = useApi(() => api.sekretarisAnggota(), [])
-  const [selectedId, setSelectedId] = useState(0)
+  onChanged: () => void
+  onShowInfo: () => void
+}) {
+  const { toast } = useToast()
+  const membersQuery = useApi(() => api.sekretarisAnggota(), [])
+  const [idAnggota, setIdAnggota] = useState(0)
   const [jabatan, setJabatan] = useState('')
   const [busy, setBusy] = useState(false)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [error, setError] = useState('')
 
-  const members = anggotaQuery.data?.items ?? []
-  const usedIds = new Set(event.panitia.map((item) => item.id_anggota))
-  const available = members.filter((member) => !usedIds.has(member.id))
+  const members = membersQuery.data?.items.filter((item) => item.status_aktif) ?? []
+  const existingIds = useMemo(
+    () => new Set(event.panitia.map((item) => item.id_anggota)),
+    [event.panitia],
+  )
+  const availableMembers = members.filter((item) => !existingIds.has(item.id))
 
-  const selected = available.some((member) => member.id === selectedId)
-    ? selectedId
-    : (available[0]?.id ?? 0)
-
-  const fillSample = () => {
-    if (available.length === 0) return
-    setSelectedId(available[0].id)
-    setJabatan('Seksi Dokumentasi')
+  const add = async (formEvent: FormEvent<HTMLFormElement>) => {
+    formEvent.preventDefault()
     setError('')
-  }
-
-  const handleAdd = async () => {
-    if (selected <= 0) {
-      setError('Pilih anggota terlebih dahulu.')
-      return
-    }
-    if (jabatan.trim().length < 2) {
-      setError('Jabatan panitia minimal 2 karakter.')
-      return
-    }
+    if (idAnggota <= 0) return setError('Pilih anggota yang akan ditugaskan.')
+    if (jabatan.trim().length < 2) return setError('Jabatan kepanitiaan minimal 2 karakter.')
 
     setBusy(true)
-    setError('')
     try {
       await api.addPanitia({
         id_kegiatan: event.id,
-        id_anggota: selected,
+        id_anggota: idAnggota,
         jabatan: jabatan.trim(),
       })
+      toast('Panitia berhasil ditambahkan.', 'success')
       setJabatan('')
-      setSelectedId(0)
-      await onChanged()
+      setIdAnggota(0)
+      onChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menambah panitia.')
     } finally {
@@ -241,123 +247,140 @@ export function KelolaPanitiaModal({ event, onClose, onChanged }: KelolaPanitiaM
     }
   }
 
-  const handleDelete = async (idPanitia: number) => {
-    setDeletingId(idPanitia)
+  const remove = async (idPanitia: number, nama: string) => {
+    setBusy(true)
     setError('')
     try {
       await api.deletePanitia(idPanitia)
-      await onChanged()
+      toast(`Panitia ${nama} berhasil dihapus.`, 'success')
+      onChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus panitia.')
     } finally {
-      setDeletingId(null)
+      setBusy(false)
     }
   }
 
   return (
     <Modal
-      title="Kelola Struktur Kepanitiaan"
+      title="Kepanitiaan Acara"
       onClose={onClose}
-      className="sk-modal"
+      className="bh-modal sk-modal sk-modal--panitia"
       hideClose
       footer={
-        <Button variant="outline" block onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Tutup
         </Button>
       }
     >
-      <div className="sk-panitia-intro">
-        <p className="sk-panitia-event">{event.nama}</p>
-        <div className="sk-panitia-meta">
-          <span>Panitia acuan:</span>
-          <strong>{event.panitia.length}</strong>
+      <div className="sk-event-summary">
+        <div>
+          <span className="sk-eyebrow">Acara</span>
+          <strong>{event.nama}</strong>
+          <p>
+            {tanggalPanjang(event.tanggal_mulai)} · {event.lokasi || 'Lokasi belum ditentukan'}
+          </p>
         </div>
-        <p className="sk-muted">
-          Tambahkan anggota dan jabatan untuk menyusun kepanitiaan acara ini.
-        </p>
+        <span className="sk-event-summary__count">
+          {event.panitia.length} Panitia
+        </span>
       </div>
 
-      <Button
-        variant="outline"
-        type="button"
-        block
-        onClick={fillSample}
-        disabled={available.length === 0}
-      >
-        Isi contoh anggota &amp; jabatan
-      </Button>
-
-      <div className="sk-field-grid" style={{ marginTop: 16 }}>
-        <label className="sk-field">
-          <span className="sk-field__label">Pilih Anggota (ANGGOTA)</span>
-          <select
-            value={selected}
-            onChange={(event) => setSelectedId(Number(event.target.value))}
-            disabled={anggotaQuery.loading || available.length === 0}
-          >
-            {available.length === 0 ? (
-              <option value={0}>
-                {anggotaQuery.loading ? 'Memuat anggota…' : 'Semua anggota sudah menjadi panitia'}
-              </option>
-            ) : null}
-            {available.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.nama} — {member.divisi}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="sk-field">
-          <span className="sk-field__label">Jabatan Panitia</span>
-          <input
-            type="text"
-            value={jabatan}
-            onChange={(event) => setJabatan(event.target.value)}
-            placeholder="Contoh: Seksi Dokumentasi"
-          />
-        </label>
-      </div>
-
-      <div style={{ marginTop: 14 }}>
-        <Button
-          variant="primary"
-          block
-          icon="plus"
-          onClick={handleAdd}
-          loading={busy}
-          disabled={available.length === 0}
-        >
-          Tambah
+      <form className="sk-panitia-form" onSubmit={add}>
+        <div className="sk-panitia-form__fields">
+          <label className="bh-field">
+            <span className="bh-label">Pilih Anggota</span>
+            <select
+              className="bh-select"
+              value={idAnggota}
+              onChange={(formEvent) => setIdAnggota(Number(formEvent.target.value))}
+            >
+              <option value={0}>Pilih anggota aktif</option>
+              {availableMembers.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.nama} · {member.divisi}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="bh-field">
+            <span className="bh-label">Jabatan Kepanitiaan</span>
+            <input
+              className="bh-input"
+              value={jabatan}
+              onChange={(formEvent) => setJabatan(formEvent.target.value)}
+              placeholder="Contoh: Koordinator Lapangan"
+            />
+          </label>
+        </div>
+        <Button variant="outline" type="submit" icon="plus" loading={busy}>
+          Tambah Panitia
         </Button>
+      </form>
+
+      <div className="sk-panitia-block">
+        <span className="sk-eyebrow">Daftar Panitia</span>
+        <div className="sk-panitia-list">
+          {event.panitia.length === 0 ? (
+            <div className="sk-panitia-empty">Belum ada panitia untuk acara ini.</div>
+          ) : (
+            event.panitia.map((item) => (
+              <div key={item.id} className="sk-panitia-row">
+                <span className="sk-panitia-row__avatar">{initials(item.nama)}</span>
+                <span className="sk-panitia-row__text">
+                  <strong>{item.nama}</strong>
+                  <small>{item.jabatan || 'Panitia'}</small>
+                </span>
+                <button
+                  type="button"
+                  className="sk-icon-button"
+                  aria-label={`Hapus ${item.nama}`}
+                  title="Hapus panitia"
+                  onClick={() => void remove(item.id, item.nama)}
+                  disabled={busy}
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="sk-modal-inline-actions">
+        <button type="button" className="bh-link-button" onClick={onShowInfo}>
+          Info data acuan
+        </button>
+        <span>{rupiah(event.estimasi_dana)} estimasi dana</span>
       </div>
 
       {error ? <p className="sk-form-error">{error}</p> : null}
-      {anggotaQuery.error ? (
-        <p className="sk-form-error">Gagal memuat anggota: {anggotaQuery.error}</p>
-      ) : null}
+    </Modal>
+  )
+}
 
-      <ul className="sk-panitia-list">
-        {event.panitia.map((item) => (
-          <li key={item.id}>
-            <div>
-              <p className="sk-panitia-name">{item.nama}</p>
-              <p className="sk-panitia-role">{item.jabatan}</p>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => handleDelete(item.id)}
-              loading={deletingId === item.id}
-              disabled={deletingId !== null && deletingId !== item.id}
-            >
-              Hapus
-            </Button>
-          </li>
-        ))}
-        {event.panitia.length === 0 ? (
-          <li className="sk-empty">Belum ada panitia pada acara ini.</li>
-        ) : null}
-      </ul>
+export function PemberitahuanAcaraModal({
+  title,
+  message,
+  onClose,
+}: {
+  title: string
+  message: string
+  onClose: () => void
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      className="bh-modal sk-modal sk-modal--notice"
+      hideClose
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Mengerti
+        </Button>
+      }
+    >
+      <p className="sk-notice-copy">{message}</p>
     </Modal>
   )
 }

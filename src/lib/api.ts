@@ -444,6 +444,67 @@ export const api = {
     })
   },
 
+  saveAccount(payload: {
+    id_pengguna?: number
+    id_anggota?: number
+    username: string
+    peran: string
+    status_aktif?: boolean
+    reset_password?: boolean
+    password?: string
+  }): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: 'save_account' },
+    })
+  },
+
+  saveJabatan(nama: string): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { action: 'save_jabatan', nama },
+    })
+  },
+
+  saveDivisi(payload: { id?: number; nama: string; jenis: string }): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: payload.id ? 'update_divisi' : 'create_divisi' },
+    })
+  },
+
+  deleteDivisi(id: number): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { action: 'delete_divisi', id },
+    })
+  },
+
+  saveKategori(payload: { id?: number; nama: string; jenis: string; urutan?: number }): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { ...payload, action: payload.id ? 'update_kategori' : 'create_kategori' },
+    })
+  },
+
+  deleteKategori(id: number): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { action: 'delete_kategori', id },
+    })
+  },
+
+  uploadArsip(formData: FormData): Promise<any> {
+    return request('/sekretaris.php', { method: 'POST', formData })
+  },
+
+  deleteArsip(id: number): Promise<any> {
+    return request('/sekretaris.php', {
+      method: 'POST',
+      body: { action: 'delete_arsip', id },
+    })
+  },
+
   laporanBendahara(
     jenis: 'kas' | 'realisasi' | 'cabor',
     mulai: string,

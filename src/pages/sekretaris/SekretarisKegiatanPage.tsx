@@ -1,168 +1,107 @@
 import { useState } from 'react'
 import { Button } from '../../components/Button'
-import { PageLoader, ErrorState } from '../../components/States'
+import { ErrorState, PageLoader } from '../../components/States'
 import { useApi } from '../../hooks/useApi'
 import { api } from '../../lib/api'
-import { rupiah, rentangPendek } from '../../lib/format'
-import { useToast } from '../../context/ToastContext'
+import { angka, rentangPendek, rupiah } from '../../lib/format'
 import {
+  SekretarisEmpty,
+  SekretarisHeader,
+  SekretarisPage,
+  SekretarisStatus,
+  statusTone,
+} from '../../components/sekretaris/SekretarisUI'
+import {
+  AcaraFormModal,
   KelolaPanitiaModal,
-  TambahAcaraModal,
-  type AcaraDraft,
+  PemberitahuanAcaraModal,
 } from '../../components/sekretaris/KegiatanModals'
 import type { SekretarisKegiatanItem } from '../../types'
 
-const STATUS_TONE: Record<string, 'green' | 'amber' | 'neutral'> = {
-  selesai: 'green',
-  berjalan: 'amber',
-  terjadwal: 'neutral',
-}
-
-function statusLabel(item: SekretarisKegiatanItem): string {
-  return item.status_key === 'berjalan' ? 'Berjalan' : item.status
-}
-
-type AcaraModalState =
-  | { mode: 'create' }
-  | { mode: 'edit'; item: SekretarisKegiatanItem }
-  | null
-
 export function SekretarisKegiatanPage() {
-  const { toast } = useToast()
   const query = useApi(() => api.sekretarisKegiatan(), [])
-
-  const [acaraModal, setAcaraModal] = useState<AcaraModalState>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editEvent, setEditEvent] = useState<SekretarisKegiatanItem | null>(null)
   const [panitiaEventId, setPanitiaEventId] = useState<number | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [formError, setFormError] = useState('')
+  const [infoOpen, setInfoOpen] = useState(false)
 
-  const items = query.data?.items ?? []
+  const data = query.data
+  const items = data?.items ?? []
   const activeEvent =
-    panitiaEventId === null
-      ? null
-      : items.find((item) => item.id === panitiaEventId) ?? null
+    panitiaEventId === null ? null : items.find((item) => item.id === panitiaEventId) ?? null
 
   const totalPanitia = items.reduce((total, item) => total + item.panitia.length, 0)
   const eventsWithPanitia = items.filter((item) => item.panitia.length > 0).length
-  const selesaiItems = items.filter((item) => item.status_key === 'selesai')
-  const selesaiNote =
-    selesaiItems.length > 0
-      ? selesaiItems
+  const finished = items.filter((item) => item.status_key === 'selesai')
+  const finishedNote =
+    finished.length > 0
+      ? finished
           .slice(0, 2)
           .map((item) => item.nama)
           .join(' · ')
       : 'Belum ada acara selesai'
 
-  const openCreate = () => {
-    setFormError('')
-    setAcaraModal({ mode: 'create' })
-  }
-
-  const openEdit = (item: SekretarisKegiatanItem) => {
-    setFormError('')
-    setAcaraModal({ mode: 'edit', item })
-  }
-
-  const closeAcara = () => {
-    if (busy) return
-    setAcaraModal(null)
-    setFormError('')
-  }
-
-  const handleSaveAcara = async (draft: AcaraDraft) => {
-    if (!acaraModal) return
-
-    setBusy(true)
-    setFormError('')
-    try {
-      const tanggal = draft.tanggal_mulai
-      const original = acaraModal.mode === 'edit' ? acaraModal.item : null
-      const tanggalSelesai =
-        original && original.tanggal_mulai === tanggal && original.tanggal_selesai
-          ? original.tanggal_selesai
-          : tanggal
-
-      const payload = {
-        nama_kegiatan: draft.nama_kegiatan,
-        lokasi: draft.lokasi,
-        estimasi_dana: Number(draft.estimasi_dana || 0),
-        tanggal_mulai: tanggal,
-        tanggal_selesai: tanggalSelesai,
-        status: draft.status,
-      }
-
-      if (acaraModal.mode === 'edit') {
-        await api.updateKegiatan({ ...payload, id: acaraModal.item.id })
-        toast('Acara berhasil diperbarui.', 'success')
-      } else {
-        await api.createKegiatan(payload)
-        toast('Acara baru berhasil dibuat.', 'success')
-      }
-
-      setAcaraModal(null)
-      query.refetch()
-    } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : 'Gagal menyimpan acara.',
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (query.loading && !query.data) return <PageLoader label="Memuat kegiatan…" />
+  if (query.loading && !data) return <PageLoader label="Memuat kegiatan dan kepanitiaan…" />
   if (query.error) return <ErrorState message={query.error} onRetry={query.refetch} />
-  if (!query.data) return null
+  if (!data) return null
 
   return (
-    <div className="sk-kegiatan">
-      <header className="sk-head">
-        <div className="sk-head__main">
-          <h1 className="sk-head__title">Manajemen Kegiatan &amp; Kepanitiaan</h1>
-          <p className="sk-head__sub">
-            Kelola jadwal kegiatan dan struktur panitia organisasi.
-          </p>
-        </div>
-        <div className="sk-head__actions">
-          <Button variant="primary" icon="plus" onClick={openCreate}>
+    <SekretarisPage className="sk-events">
+      <SekretarisHeader
+        title="Manajemen Kegiatan & Kepanitiaan"
+        subtitle="Kelola jadwal kegiatan dan struktur panitia organisasi."
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>
             Tambah Acara Baru
           </Button>
-        </div>
-      </header>
+        }
+      />
 
-      <div className="sk-stat-grid">
-        <article className="sk-stat">
-          <span className="sk-stat__label">Total Acara</span>
-          <span className="sk-stat__accent" />
-          <span className="sk-stat__value">{items.length}</span>
-          <span className="sk-stat__note">Kegiatan yang tercatat</span>
+      <div className="sk-stat-grid sk-stat-grid--3">
+        <article className="bh-stat sk-stat">
+          <span className="bh-stat__accent" />
+          <span className="bh-stat__label">Total Acara</span>
+          <span className="bh-stat__value">{angka(items.length)}</span>
+          <span className="bh-stat__note">Kegiatan yang tercatat</span>
         </article>
-        <article className="sk-stat">
-          <span className="sk-stat__label">Total Kepanitiaan</span>
-          <span className="sk-stat__accent" />
-          <span className="sk-stat__value">{totalPanitia}</span>
-          <span className="sk-stat__note">
+        <article className="bh-stat sk-stat">
+          <span className="bh-stat__accent" />
+          <span className="bh-stat__label">Total Kepanitiaan</span>
+          <span className="bh-stat__value">{angka(totalPanitia)}</span>
+          <span className="bh-stat__note">
             Penugasan pada {eventsWithPanitia} kegiatan
           </span>
         </article>
-        <article className="sk-stat">
-          <span className="sk-stat__label">Acara Selesai</span>
-          <span className="sk-stat__accent" />
-          <span className="sk-stat__value">{selesaiItems.length}</span>
-          <span className="sk-stat__note">{selesaiNote}</span>
+        <article className="bh-stat sk-stat">
+          <span className="bh-stat__accent" />
+          <span className="bh-stat__label">Acara Selesai</span>
+          <span className="bh-stat__value">{angka(finished.length)}</span>
+          <span className="bh-stat__note">{finishedNote}</span>
         </article>
       </div>
 
-      <section className="bh-panel sk-panel">
+      <section className="bh-panel sk-event-panel">
         <div className="sk-panel__head">
-          <h2 className="sk-panel__title">Daftar Acara &amp; Kepanitiaan</h2>
-          <p className="sk-panel__sub">
-            Estimasi dana merupakan informasi rencana acara, bukan transaksi keuangan.
-          </p>
+          <div>
+            <h2 className="sk-panel__title">Daftar Acara &amp; Kepanitiaan</h2>
+            <p className="sk-panel__sub">
+              Estimasi dana merupakan informasi rencana acara, bukan transaksi keuangan.
+            </p>
+          </div>
         </div>
 
         <div className="bh-table-wrap">
-          <table className="bh-table sk-table">
+          <table className="bh-table sk-event-table">
+            <colgroup>
+              <col style={{ width: '6%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '22%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>ID</th>
@@ -178,40 +117,37 @@ export function SekretarisKegiatanPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td className="sk-cell-id">{item.kode}</td>
+                  <td>
+                    <span className="sk-code">{item.kode}</span>
+                  </td>
                   <td>
                     <p className="bh-cell-title">{item.nama}</p>
                   </td>
-                  <td className="sk-cell-nowrap">
-                    {rentangPendek(item.tanggal_mulai, item.tanggal_selesai)}
-                  </td>
+                  <td>{rentangPendek(item.tanggal_mulai, item.tanggal_selesai)}</td>
                   <td>{item.lokasi || '—'}</td>
-                  <td className="sk-cell-strong">{rupiah(item.estimasi_dana)}</td>
-                  <td className="sk-cell-nowrap">{item.panitia.length} Orang</td>
+                  <td>
+                    <span className="sk-money-cell">{rupiah(item.estimasi_dana)}</span>
+                  </td>
+                  <td>{item.panitia.length} Orang</td>
                   <td>
                     <div className="sk-status-cell">
-                      <span
-                        className={`bh-status bh-status--${
-                          STATUS_TONE[item.status_key] ?? 'neutral'
-                        }`}
-                      >
-                        {statusLabel(item)}
-                      </span>
+                      <SekretarisStatus tone={statusTone(item.status_key)}>
+                        {item.status_key === 'berjalan' ? 'Berjalan' : item.status}
+                      </SekretarisStatus>
                       <span className="sk-status-note">
                         Selesai: {item.status_key === 'selesai' ? 'Ya' : 'Tidak'}
                       </span>
                     </div>
                   </td>
                   <td>
-                    <div className="sk-row-actions">
+                    <div className="sk-event-actions">
                       <Button
                         variant="primary"
-                        size="sm"
                         onClick={() => setPanitiaEventId(item.id)}
                       >
                         Kelola Panitia
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
+                      <Button variant="outline" onClick={() => setEditEvent(item)}>
                         Edit
                       </Button>
                     </div>
@@ -220,8 +156,10 @@ export function SekretarisKegiatanPage() {
               ))}
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="bh-empty">
-                    Belum ada acara yang tercatat.
+                  <td colSpan={8}>
+                    <SekretarisEmpty>
+                      Belum ada acara yang tercatat. Tambahkan acara pertama.
+                    </SekretarisEmpty>
                   </td>
                 </tr>
               ) : null}
@@ -234,20 +172,26 @@ export function SekretarisKegiatanPage() {
             {items.length} acara acuan · Sekretaris mengelola administrasi dan kepanitiaan.
           </p>
           <p>
-            Tidak tersedia akses pencatatan kas, verifikasi RAB, atau persetujuan anggaran
-            pada peran ini.
+            Tidak tersedia akses pencatatan kas, verifikasi RAB, atau persetujuan anggaran pada
+            peran ini.
           </p>
         </div>
       </section>
 
-      {acaraModal ? (
-        <TambahAcaraModal
-          mode={acaraModal.mode}
-          initial={acaraModal.mode === 'edit' ? acaraModal.item : null}
-          onClose={closeAcara}
-          onSave={handleSaveAcara}
-          busy={busy}
-          error={formError}
+      {createOpen ? (
+        <AcaraFormModal
+          mode="create"
+          onClose={() => setCreateOpen(false)}
+          onSaved={query.refetch}
+        />
+      ) : null}
+
+      {editEvent ? (
+        <AcaraFormModal
+          mode="edit"
+          event={editEvent}
+          onClose={() => setEditEvent(null)}
+          onSaved={query.refetch}
         />
       ) : null}
 
@@ -255,11 +199,18 @@ export function SekretarisKegiatanPage() {
         <KelolaPanitiaModal
           event={activeEvent}
           onClose={() => setPanitiaEventId(null)}
-          onChanged={() => {
-            query.refetch()
-          }}
+          onChanged={query.refetch}
+          onShowInfo={() => setInfoOpen(true)}
         />
       ) : null}
-    </div>
+
+      {infoOpen ? (
+        <PemberitahuanAcaraModal
+          title="Pemberitahuan Administrasi Acara"
+          message="Data acara yang berasal dari acuan sistem tetap dipertahankan agar riwayat administrasi tidak terputus. Perubahan jadwal, lokasi, dan struktur panitia tetap dapat dilakukan melalui data langsung. Penghapusan acuan tidak disediakan pada ruang kerja Sekretaris."
+          onClose={() => setInfoOpen(false)}
+        />
+      ) : null}
+    </SekretarisPage>
   )
 }

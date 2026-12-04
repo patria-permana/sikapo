@@ -1,167 +1,216 @@
-import { useState } from 'react'
-import { PageHeader } from '../../components/PageHeader'
+import { useMemo, useState } from 'react'
 import { Button } from '../../components/Button'
-import { PageLoader, ErrorState } from '../../components/States'
+import { ErrorState, PageLoader } from '../../components/States'
 import { useApi } from '../../hooks/useApi'
 import { api } from '../../lib/api'
-import { tanggal } from '../../lib/format'
-import { Modal } from '../../components/Modal'
+import { bulanPanjang } from '../../lib/format'
+import {
+  SekretarisEmpty,
+  SekretarisHeader,
+  SekretarisPage,
+} from '../../components/sekretaris/SekretarisUI'
+import { EksporAbsensiModal, RincianAbsensiModal } from '../../components/sekretaris/AbsensiModals'
+import type { SekretarisCaborRekap } from '../../types'
+
+function caborLabel(name: string): string {
+  return name === 'Voli' ? 'Bola Voli' : name
+}
+
+function percentLabel(value: number): string {
+  return `${value.toFixed(1).replace('.', ',')}%`
+}
 
 export function SekretarisAbsensiPage() {
-  const [bulan, setBulan] = useState('2026-11')
-  const query = useApi(() => api.sekretarisAbsensi(bulan), [bulan])
-  const [modalOpen, setModalOpen] = useState(false)
-  const [formData, setFormData] = useState({ id_divisi: 1, tgl_latihan: '', lokasi: 'GOR Utama' })
-  const [submitting, setSubmitting] = useState(false)
-
-  if (query.loading && !query.data) return <PageLoader label="Memuat data absensi…" />
-  if (query.error) return <ErrorState message={query.error} onRetry={query.refetch} />
+  const [bulan, setBulan] = useState('')
+  const query = useApi(() => api.sekretarisAbsensi(bulan || undefined), [bulan])
+  const [caborFilter, setCaborFilter] = useState('semua')
+  const [detail, setDetail] = useState<SekretarisCaborRekap | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
 
   const data = query.data
+  const caborRows = data?.cabor ?? []
+  const filteredCabor = useMemo(
+    () =>
+      caborFilter === 'semua'
+        ? caborRows
+        : caborRows.filter((item) => item.nama === caborFilter),
+    [caborRows, caborFilter],
+  )
 
-  const handleCreateSesi = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      setSubmitting(true)
-      await api.createSesi(formData)
-      setModalOpen(false)
-      query.refetch()
-    } catch (err: any) {
-      alert(err.message || 'Gagal membuat sesi')
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  if (query.loading && !data) return <PageLoader label="Memuat rekap absensi…" />
+  if (query.error) return <ErrorState message={query.error} onRetry={query.refetch} />
+  if (!data) return null
+
+  const activeMembers = filteredCabor.reduce((total, item) => total + item.anggota, 0)
+  const meetings = filteredCabor.reduce((max, item) => Math.max(max, item.pertemuan), 0)
+  const totalCabor = filteredCabor.length
+  const selectedMonth = data.bulan
+  const exportData = { ...data, cabor: filteredCabor }
 
   return (
-    <div className="page-absensi">
-      <PageHeader 
-        title="Absensi Latihan Rutin" 
-        subtitle="Rekapitulasi kehadiran anggota per sesi latihan divisi."
-        toolbar={
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <select 
-              value={bulan} 
-              onChange={(e) => setBulan(e.target.value)}
-              style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #ccc', background: '#fff' }}
-            >
-              {data?.bulan_options?.map((b: string) => (
-                <option key={b} value={b}>{b}</option>
-              )) || <option value="2026-11">2026-11</option>}
-            </select>
-            <Button variant="primary" icon="plus" onClick={() => setModalOpen(true)}>
-              Buka Sesi Baru
-            </Button>
-          </div>
+    <SekretarisPage className="sk-attendance">
+      <SekretarisHeader
+        title="Rekapitulasi Absensi Latihan Cabor"
+        subtitle="Pemantauan kehadiran anggota pada jadwal latihan rutin (diinput oleh Koordinator Cabor)."
+        actions={
+          <Button variant="primary" onClick={() => setExportOpen(true)}>
+            Export Rekap Absensi (PDF/Excel)
+          </Button>
         }
       />
 
-      <div className="bh-panel" style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem' }}>Daftar Sesi Latihan</h2>
-        <table className="bh-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid #eaeaea', textAlign: 'left', color: '#666', fontSize: '0.85rem' }}>
-              <th style={{ padding: '0.75rem' }}>TANGGAL & LOKASI</th>
-              <th style={{ padding: '0.75rem' }}>DIVISI</th>
-              <th style={{ padding: '0.75rem' }}>HADIR</th>
-              <th style={{ padding: '0.75rem' }}>IZIN / SAKIT / ALPA</th>
-              <th style={{ padding: '0.75rem' }}>TOTAL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.sesi?.map((s: any) => (
-              <tr key={s.id} style={{ borderBottom: '1px solid #f2f2f2' }}>
-                <td style={{ padding: '0.75rem' }}>
-                  <div style={{ fontWeight: 600 }}>{tanggal(s.tanggal)}</div>
-                  <div style={{ fontSize: '0.8rem', color: '#666' }}>{s.lokasi}</div>
-                </td>
-                <td style={{ padding: '0.75rem' }}>{s.divisi}</td>
-                <td style={{ padding: '0.75rem', color: '#137333', fontWeight: 600 }}>{s.hadir}</td>
-                <td style={{ padding: '0.75rem', color: '#555' }}>{s.izin} / {s.sakit} / {s.alpa}</td>
-                <td style={{ padding: '0.75rem', fontWeight: 500 }}>{s.total}</td>
-              </tr>
-            ))}
-            {(!data?.sesi || data.sesi.length === 0) && (
+      <section className="bh-panel sk-attendance-filter">
+        <div className="sk-attendance-filter__fields">
+          <label className="sk-filter-field sk-filter-field--cabor">
+            <span>Pilih Cabang Olahraga</span>
+            <select
+              value={caborFilter}
+              onChange={(event) => {
+                setCaborFilter(event.target.value)
+                setDetail(null)
+              }}
+            >
+              <option value="semua">Semua Cabor</option>
+              {caborRows.map((item) => (
+                <option key={item.id} value={item.nama}>
+                  Cabor {caborLabel(item.nama)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="sk-filter-field sk-filter-field--month">
+            <span>Bulan</span>
+            <select
+              value={bulan || selectedMonth}
+              onChange={(event) => {
+                setBulan(event.target.value)
+                setCaborFilter('semua')
+              }}
+            >
+              {(data.bulan_options ?? []).map((option) => (
+                <option key={option} value={option}>
+                  {bulanPanjang(option)}
+                </option>
+              ))}
+              {data.bulan_options.includes(data.bulan) ? null : (
+                <option value={data.bulan}>{bulanPanjang(data.bulan)}</option>
+              )}
+            </select>
+          </label>
+        </div>
+        <div className="sk-attendance-filter__mode">
+          <span className="sk-readonly-badge">Mode baca</span>
+          <small>Dikelola Koordinator Cabor</small>
+        </div>
+      </section>
+
+      <section className="bh-panel sk-attendance-panel">
+        <div className="sk-panel__head">
+          <div>
+            <h2 className="sk-panel__title sk-panel__title--upper">
+              Rekapitulasi Kehadiran · {bulanPanjang(selectedMonth)}
+            </h2>
+            <p className="sk-panel__sub">
+              {totalCabor} cabor · {activeMembers} anggota aktif · {meetings} pertemuan latihan per
+              cabor
+            </p>
+          </div>
+        </div>
+
+        <div className="bh-table-wrap">
+          <table className="bh-table sk-attendance-table">
+            <colgroup>
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '7%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '7%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '16%' }} />
+            </colgroup>
+            <thead>
               <tr>
-                <td colSpan={5} style={{ padding: '2rem', textAlign: 'center', color: '#666' }}>Belum ada sesi latihan pada bulan ini.</td>
+                <th>Cabang Olahraga</th>
+                <th>Koordinator Cabor</th>
+                <th>Pertemuan</th>
+                <th>Anggota Aktif</th>
+                <th>Hadir</th>
+                <th>Izin / Sakit</th>
+                <th>Alpa</th>
+                <th>Kehadiran</th>
+                <th>Aksi</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filteredCabor.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <p className="bh-cell-title">Cabor {caborLabel(item.nama)}</p>
+                  </td>
+                  <td>{item.koordinator || 'Belum ditentukan'}</td>
+                  <td>{item.pertemuan} Pertemuan</td>
+                  <td>{item.anggota} Anggota</td>
+                  <td>{item.hadir}</td>
+                  <td>
+                    {item.izin} / {item.sakit}
+                  </td>
+                  <td>{item.alpa}</td>
+                  <td>
+                    <span className="sk-percent">{percentLabel(item.persen)}</span>
+                  </td>
+                  <td>
+                    <Button
+                      variant="outline"
+                      iconRight="arrow-up-right"
+                      className="sk-attendance-detail-btn"
+                      onClick={() => setDetail(item)}
+                    >
+                      Detail per Anggota
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {filteredCabor.length === 0 ? (
+                <tr>
+                  <td colSpan={9}>
+                    <SekretarisEmpty>
+                      Belum ada rekap absensi untuk filter yang dipilih.
+                    </SekretarisEmpty>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
 
-      <div className="bh-panel" style={{ background: '#fff', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem' }}>Rekapitulasi Kehadiran Anggota</h2>
-        <table className="bh-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid #eaeaea', textAlign: 'left', color: '#666', fontSize: '0.85rem' }}>
-              <th style={{ padding: '0.75rem' }}>NAMA ANGGOTA</th>
-              <th style={{ padding: '0.75rem' }}>DIVISI</th>
-              <th style={{ padding: '0.75rem' }}>HADIR</th>
-              <th style={{ padding: '0.75rem' }}>IZIN</th>
-              <th style={{ padding: '0.75rem' }}>SAKIT</th>
-              <th style={{ padding: '0.75rem' }}>ALPA</th>
-              <th style={{ padding: '0.75rem' }}>PERSENTASE</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.rekap?.map((r: any) => (
-              <tr key={r.id_anggota} style={{ borderBottom: '1px solid #f2f2f2' }}>
-                <td style={{ padding: '0.75rem', fontWeight: 600 }}>{r.nama}</td>
-                <td style={{ padding: '0.75rem' }}>{r.divisi}</td>
-                <td style={{ padding: '0.75rem', color: '#137333', fontWeight: 600 }}>{r.hadir}</td>
-                <td style={{ padding: '0.75rem' }}>{r.izin}</td>
-                <td style={{ padding: '0.75rem' }}>{r.sakit}</td>
-                <td style={{ padding: '0.75rem' }}>{r.alpa}</td>
-                <td style={{ padding: '0.75rem', fontWeight: 600, color: r.persen >= 75 ? '#137333' : '#d93025' }}>{r.persen}%</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <div className="sk-panel__foot sk-panel__foot--line">
+          Hadir, Izin, Sakit, dan Alpa adalah akumulasi kehadiran selama {meetings} pertemuan.
+        </div>
+      </section>
 
-      {modalOpen && (
-        <Modal title="Buka Sesi Latihan Baru" onClose={() => setModalOpen(false)}>
-          <form onSubmit={handleCreateSesi} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Divisi Cabor</label>
-              <select
-                value={formData.id_divisi}
-                onChange={(e) => setFormData({ ...formData, id_divisi: Number(e.target.value) })}
-                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #ccc' }}
-              >
-                {data?.divisi?.map((d: any) => (
-                  <option key={d.id} value={d.id}>{d.nama}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Tanggal Latihan</label>
-              <input 
-                type="date"
-                required
-                value={formData.tgl_latihan}
-                onChange={(e) => setFormData({ ...formData, tgl_latihan: e.target.value })}
-                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #ccc' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>Lokasi</label>
-              <input 
-                type="text"
-                required
-                value={formData.lokasi}
-                onChange={(e) => setFormData({ ...formData, lokasi: e.target.value })}
-                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #ccc' }}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}>
-              <Button variant="outline" type="button" onClick={() => setModalOpen(false)}>Batal</Button>
-              <Button variant="primary" type="submit" loading={submitting}>Simpan Sesi</Button>
-            </div>
-          </form>
-        </Modal>
-      )}
-    </div>
+      <section className="bh-panel sk-readonly-note">
+        <h2>Pemantauan &amp; laporan administrasi</h2>
+        <p>
+          Sekretaris dapat meninjau rekap dan mengekspor laporan. Pencatatan kehadiran dilakukan
+          oleh Koordinator Cabor, bukan Sekretaris.
+        </p>
+      </section>
+
+      {detail ? (
+        <RincianAbsensiModal
+          cabor={detail}
+          rekap={data.rekap}
+          bulan={data.bulan}
+          onClose={() => setDetail(null)}
+        />
+      ) : null}
+
+      {exportOpen ? (
+        <EksporAbsensiModal data={exportData} onClose={() => setExportOpen(false)} />
+      ) : null}
+    </SekretarisPage>
   )
 }

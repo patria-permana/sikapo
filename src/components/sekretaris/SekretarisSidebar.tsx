@@ -3,9 +3,10 @@ import type { CSSProperties } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../Icon'
 import iconOverview from '../../assets/bendahara/overview-active.svg'
-import iconVerifikasi from '../../assets/bendahara/verifikasi.svg'
-import iconKas from '../../assets/bendahara/kas.svg'
-import iconArsip from '../../assets/bendahara/arsip.svg'
+import iconAnggota from '../../assets/sekretaris/anggota.svg'
+import iconAcara from '../../assets/sekretaris/acara.svg'
+import iconArsip from '../../assets/sekretaris/arsip.svg'
+import iconAbsensi from '../../assets/sekretaris/absensi.svg'
 import avatar from '../../assets/bendahara/avatar.svg'
 
 interface NavItem {
@@ -17,10 +18,10 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { to: '/sekretaris', label: 'Overview', icon: iconOverview, exact: true },
-  { to: '/sekretaris/anggota', label: 'Keanggotaan', icon: iconVerifikasi },
-  { to: '/sekretaris/kegiatan', label: 'Kegiatan & Acara', icon: iconKas },
-  { to: '/sekretaris/absensi', label: 'Absensi Latihan', icon: iconVerifikasi },
-  { to: '/sekretaris/arsip', label: 'Arsip & Dokumen', icon: iconArsip },
+  { to: '/sekretaris/anggota', label: 'Anggota & Akun', icon: iconAnggota },
+  { to: '/sekretaris/kegiatan', label: 'Acara & Panitia', icon: iconAcara },
+  { to: '/sekretaris/arsip', label: 'Arsip Dokumen', icon: iconArsip },
+  { to: '/sekretaris/absensi', label: 'Rekap Absensi', icon: iconAbsensi },
 ]
 
 interface SekretarisSidebarProps {
